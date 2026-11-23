@@ -96,7 +96,16 @@ final class WifiDebug {
     }
 
     /** El Mac necesita adb: encender unos minutos, solo en casa. */
-    static boolean request(Context c) {
+    static boolean request(Context c) { return request(c, false); }
+
+    private static long lastRestart;
+
+    /**
+     * restart: el pedido llega por Bluetooth porque el Mac no tiene ningún enlace (p. ej. tras reiniciar el celular).
+     * Tras un reinicio el ajuste puede seguir en 1 sin que el sistema haya levantado la depuración inalámbrica,
+     * así que se apaga y se vuelve a encender para que arranque de verdad.
+     */
+    static boolean request(Context c, boolean restart) {
         appCtx = c.getApplicationContext();
         if (!canWrite(c) || !trusted(currentSsidOr(c))) return false;
         try {
@@ -104,6 +113,15 @@ final class WifiDebug {
                 Settings.Global.putInt(c.getContentResolver(), Settings.Global.ADB_ENABLED, 1);
             prefs(c).edit().putLong("adbWifiUntil", System.currentTimeMillis() + LEASE_MS).apply();
             if (!isOn(c)) { Settings.Global.putInt(c.getContentResolver(), KEY, 1); Log.i("Puente", "depuración inalámbrica: pedida por el Mac"); }
+            else if (restart && System.currentTimeMillis() - lastRestart > 60_000) {
+                lastRestart = System.currentTimeMillis();
+                Settings.Global.putInt(c.getContentResolver(), KEY, 0);
+                final Context app = c.getApplicationContext();
+                main.postDelayed(() -> {
+                    try { Settings.Global.putInt(app.getContentResolver(), KEY, 1); } catch (SecurityException ignored) {}
+                }, 1500);
+                Log.i("Puente", "depuración inalámbrica: reiniciada por el Mac (sin enlace)");
+            }
             scheduleExpiry(c, LEASE_MS);
             return true;
         } catch (SecurityException e) { return false; }

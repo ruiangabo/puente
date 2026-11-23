@@ -222,7 +222,7 @@ final class Ble {
         byte[] expect = Arrays.copyOf(hmac(ByteBuffer.allocate(10).put((byte) 'C').put(v[0]).putLong(ts).array()), 16);
         if (!MessageDigest.isEqual(expect, Arrays.copyOfRange(v, 9, 25))) return false;
         lastCmdTs = ts;
-        if (v[0] == 3) return WifiDebug.request(ctx); // el Mac necesita adb (p. ej. tras reiniciar el celular)
+        if (v[0] == 3) return WifiDebug.request(ctx, true); // el Mac necesita adb (p. ej. tras reiniciar el celular)
         final boolean on = v[0] == 1;
         if (v[0] != 1 && v[0] != 2) return false;
         new Thread(() -> daemon("{\"c\":\"hotspot\",\"on\":" + on + "}"), "hotspot").start();
